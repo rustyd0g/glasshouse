@@ -473,6 +473,8 @@ For the TV app dashboard, checks verify the two-column layout geometry (the row 
 
 `test-perfhistory.js` checks that the activity timeline labels HDMI input changes, combines native and directly launched screensaver state into one start and end, and leaves those events out of the performance chart.
 
+`test-home-counts.js` checks independent row-count visibility, empty-channel guidance and the TV app's controls in Alternative View. `test-home.js` covers defaults, saving, Reset, boolean validation and migration from older Home visibility settings.
+
 ## Documentation
 
 [`docs.yml`](https://github.com/rorygallagher2024/glasshouse/blob/main/.github/workflows/docs.yml) builds this site on each pull request that changes it, with every

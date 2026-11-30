@@ -5776,6 +5776,14 @@
     "text": "Na pločici svakog ulaza: HDMI-CEC adresa uređaja koji je povezan na njega.",
     "from": "On each input’s tile: the HDMI-CEC address of the device behind it."
   },
+  "home.showChannelCount": {
+    "text": "Broj kanala",
+    "from": "Channel count"
+  },
+  "home.showChannelCountDesc": {
+    "text": "Pored reda Kanali prikazuje koliko je kanala dodato.",
+    "from": "Beside the Channels row: how many channels have been added."
+  },
   "home.showClock": {
     "text": "Sat i datum",
     "from": "Clock and date"
@@ -5783,6 +5791,14 @@
   "home.showClockDesc": {
     "text": "Na vrhu početnog ekrana Glasshouse-a. Kada je isključeno, prostor ostaje prazan.",
     "from": "At the top of Glasshouse Home. Switched off, the space stays empty."
+  },
+  "home.showInputCount": {
+    "text": "Broj ulaza",
+    "from": "Input count"
+  },
+  "home.showInputCountDesc": {
+    "text": "Pored reda Ulazi prikazuje na koje su HDMI ulaze povezani uređaji.",
+    "from": "Beside the Inputs row: which HDMI inputs have devices."
   },
   "home.showLast": {
     "text": "Poslednje gledano",
