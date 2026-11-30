@@ -167,6 +167,8 @@ In the standard view, apps use a compact frame and channel and input cards have 
 
 The focused channel card widens. Long channel names and programme titles loop through their full length at 45 pixels per second, with reduced motion respected. **Sport now** keeps its wider cards and two-line event titles.
 
+Optional refreshes pause while Home is hidden. Its health heartbeat continues. Returning refreshes the source and catalogue, catches up programme progress and resumes scrolling long titles. Late replies cannot replace newer source or picture details.
+
 ## Home Assistant row
 
 When Glasshouse is connected to Home Assistant and at least one entity is configured in the [Home Assistant control bar](../HOME-ASSISTANT.md#home-assistant-control-bar) on the **Home Assistant** tab, a **Home Assistant** row toggle appears under **Rows and tiles** on the web dashboard and under **Rows** on the TV app (off by default).
