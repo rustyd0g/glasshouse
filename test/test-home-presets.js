@@ -77,6 +77,8 @@ function runAll(done) {
     darkening: 85,
     showAppLabels: false,
     hiddenRows: ['rec', 'ha'],
+    showInputCount: false,
+    showChannelCount: true,
     haRow: false
   };
   var seededHidden = ['rec', 'ha'];
@@ -127,6 +129,8 @@ function runAll(done) {
       assert.strictEqual(rDock.layout.deviceNames.hdmi2, 'Console');
       assert.deepEqual(rDock.layout.infoLines, [{ entity: 'sensor.temp', attribute: '', label: 'Temp', before: '' }]);
       assert.strictEqual(rDock.layout.remoteWakeFix, 'off');
+      assert.strictEqual(rDock.layout.showInputCount, false, 'presets keep independent input count choices');
+      assert.strictEqual(rDock.layout.showChannelCount, true, 'presets keep independent channel count choices');
 
       // 3. Applying 'cards' enables wide app cards, transparency & focus pulse.
       home.setLayout({ preset: 'cards' }, function (rCards) {

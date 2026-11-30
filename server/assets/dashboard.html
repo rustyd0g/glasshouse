@@ -1647,6 +1647,16 @@ function homeSearchRow(d) {
   return r;
 }
 
+function homeCountRow(d, key, label, hint) {
+  var row = homeSwitchRow(d, key, label, hint, 'homeShow', d.layout[key] !== false);
+  if (d.layout.view === 'alternative') {
+    row.act = null;
+    row.cls = 'off';
+    row.hint = t('home.showAppCountAlt', 'Not shown in Alternative View, whose rows have no titles.');
+  }
+  return row;
+}
+
 // Apps and inputs come from the TV, so they are hidden or shown; channels are added, so they are removed.
 function homeRowRows(kind, d) {
   homeData = d;
@@ -1656,16 +1666,15 @@ function homeRowRows(kind, d) {
   r.push(head(homeRowNames()[kind]));
   r.push(homeSortRow(kind, d));
   if (kind === 'app') {
-    // Alternative View's rows have no titles, so no app count beside them.
-    var unused = lay.view === 'alternative', countRow = homeSwitchRow(d, 'showAppCount', t('home.showAppCount', 'App count'),
-      t('home.showAppCountDesc', 'Beside the Apps row: how many of the TV’s apps it shows.'), 'homeShow', lay.showAppCount !== false);
-    if (unused) { countRow.act = null; countRow.cls = 'off'; countRow.hint = t('home.showAppCountAlt', 'Not shown in Alternative View, whose rows have no titles.'); }
-    r.push(countRow);
+    r.push(homeCountRow(d, 'showAppCount', t('home.showAppCount', 'App count'),
+      t('home.showAppCountDesc', 'Beside the Apps row: how many of the TV’s apps it shows.')));
     r.push(homeSwitchRow(d, 'showAppLabels', t('home.showAppLabels', 'App labels'),
       t('home.showAppLabelsDesc', 'Under each app icon on Glasshouse Home and Glasshouse Bar. Off leaves the icons on their own.'), 'homeShow', lay.showAppLabels !== false));
     r.push(homeSearchRow(d));
   }
   if (kind === 'dev') {
+    r.push(homeCountRow(d, 'showInputCount', t('home.showInputCount', 'Input count'),
+      t('home.showInputCountDesc', 'Beside the Inputs row: which HDMI inputs have devices.')));
     r.push(homeSwitchRow(d, 'hideUnused', t('home.hideUnused', 'Hide inputs with nothing connected'),
       t('home.hideUnusedDesc', 'Leaves inputs with nothing plugged in out of the Inputs row, instead of showing them greyed out. They still show while arranging.'), 'homeHideUnused', lay.hideUnused === true));
     r.push(homeSwitchRow(d, 'showCec', t('home.showCec', 'CEC addresses'),
@@ -1674,6 +1683,8 @@ function homeRowRows(kind, d) {
       t('home.showPointerDesc', 'Moving the remote shows its pointer on Glasshouse Home. Off, only the arrow keys move around Home, and OK and a click both open the tile in focus.'), 'homeShow', lay.showPointer !== false));
   }
   if (kind === 'ch') {
+    r.push(homeCountRow(d, 'showChannelCount', t('home.showChannelCount', 'Channel count'),
+      t('home.showChannelCountDesc', 'Beside the Channels row: how many channels have been added.')));
     var hasChannels = !!(d.channels && d.channels.length);
     r.push({ label: t('home.ch.addTitle', 'Add channels'), value: t('tv.apps.install.browse', 'Browse'), cls: 'act opens',
              act: hasChannels ? 'open' : null, key: 'homeChannels',

@@ -414,6 +414,8 @@ The Home watchdog checks reproduce a C3's LG Guide overlay while Home remains th
 
 For the TV app dashboard, checks verify the two-column layout geometry (the row list on the left and the hint pane on the right with non-zero dimensions and horizontal adjacency), remote D-pad navigation (`ArrowDown`, `ArrowUp`, `PageDown`), list translateY scrolling with the scroll arrow indicator, tab switching (`ArrowRight`, `ArrowLeft`), and that the OLED Care tab is dropped when running on a non-OLED (LCD) TV profile.
 
+`test-home-counts.js` checks independent row-count visibility, empty-channel guidance and the TV app's controls in Alternative View. `test-home.js` covers defaults, saving, Reset, boolean validation and migration from older Home visibility settings.
+
 ## Documentation
 
 [`docs.yml`](https://github.com/rorygallagher2024/glasshouse/blob/main/.github/workflows/docs.yml) builds this site on each pull request that changes it, with every

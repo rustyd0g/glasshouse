@@ -1349,6 +1349,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
         : t('home.row.appsNote', '{n} of {total} shown', { n: onRow, total: data.order.app.length });
     }
     if (kind === 'dev') {
+      if (layout.showInputCount === false) return '';
       var ports = [];
       items('dev').forEach(function (d) { if (!d.unused && !d.tuner && d.port && ports.indexOf(d.port) === -1) ports.push(d.port); });
       return ports.length === 1 ? t('home.row.inputsNoteOne', 'Devices on HDMI {port}', { port: ports[0] })
@@ -1370,6 +1371,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     // Filled from all channels when none were added.
     if (layout.sort && layout.sort.ch === 'shuffle' && !layout.channels.length && list.length) return t('home.sortShuffle', 'Last watched, then random');
     if (!list.length) return t('home.row.addChannels', 'Add channels in Glasshouse\u2019s Home settings');
+    if (layout.showChannelCount === false) return '';
     return t('home.row.channelsNote', '{n} added', { n: list.length });
   }
 
