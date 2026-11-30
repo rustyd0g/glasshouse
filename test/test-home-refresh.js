@@ -80,4 +80,13 @@ function fixture() {
   console.log('  \u2713 completion callbacks can start another read');
 })();
 
+(function changedChannelListNeedsAnotherRead() {
+  var f = fixture();
+  f.view.read('/guide', function () {}, null, '["one"]');
+  f.view.read('/guide', function () {}, null, '["one"]');
+  f.view.read('/guide', function () {}, null, '["two"]');
+  assert.strictEqual(f.requests.length, 2, 'a changed channel list cannot share an older guide read');
+  console.log('  \u2713 guide reads share only while their channel list is unchanged');
+})();
+
 console.log('All home refresh tests passed.');
