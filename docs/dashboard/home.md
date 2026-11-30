@@ -417,6 +417,8 @@ For Glasshouse Home as soon as the TV is switched on, turn on Quick Start+ in LG
 
 On webOS 5 and 6, Glasshouse Home runs beside LG's Home, and after some wakes from Quick Start+ the TV puts LG's Home in front by itself rather than its last input. Glasshouse Home is then opened over it, with LG's Home showing for about two seconds.
 
+On a cold boot, LG Home may appear first. Glasshouse opens its replacement once ready if Home is still on screen; an app or input chosen meanwhile is left alone.
+
 While Glasshouse Home is on with this set, a TV switched on with Wake-on-LAN, from Home Assistant say, opens Home as the remote's power button does. LG's software otherwise starts the last input under it, and a console or set-top box on that input can wake with the TV over HDMI-CEC. This applies from the TV's next start.
 
 #### Badges and labels
