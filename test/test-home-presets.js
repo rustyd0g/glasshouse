@@ -164,6 +164,8 @@ function runAll(done) {
                 assert.strictEqual(rUndo.layout.appCards, false);
                 assert.strictEqual(rUndo.layout.livePreview, false);
                 assert.strictEqual(rUndo.layout.haRow, false);
+                assert.strictEqual(rUndo.layout.showInputCount, false, 'Undo preserves the separate input count choice');
+                assert.strictEqual(rUndo.layout.showChannelCount, true, 'Undo preserves the separate channel count choice');
 
                 // 6. Unknown preset rejects cleanly without changing saved layout.
                 home.setLayout({ preset: 'nonexistent' }, function (rBad) {

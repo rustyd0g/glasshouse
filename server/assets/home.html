@@ -47,6 +47,7 @@ body{font-family:'Manrope',sans-serif;color:#ece7df;-webkit-font-smoothing:antia
   text-shadow:0 2px 8px #000,0 0 18px #000;pointer-events:none}
 
 #scrim{position:absolute;left:0;top:0;right:0;bottom:0;
+  -webkit-transition:opacity .2s;transition:opacity .2s;
   background:radial-gradient(ellipse 34% 30% at 92% 14%,rgba(0,0,0,.55),rgba(0,0,0,0)),
     linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.35) 38%,rgba(0,0,0,0) 70%),
     linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,.45) 36%,rgba(0,0,0,.82) 62%,rgba(0,0,0,.92) 100%)}
@@ -364,9 +365,10 @@ body{font-family:'Manrope',sans-serif;color:#ece7df;-webkit-font-smoothing:antia
   outline:2px solid transparent;opacity:.8;
   -webkit-transition:background-color .12s,outline-color .12s,-webkit-transform .12s;transition:background-color .12s,outline-color .12s,transform .12s}
 .row:not(.active) .tile{opacity:.58}
-.tile.focus{background:rgba(20,19,16,.86);outline-color:#ece7df;opacity:1}
+.dev,.ch{background:rgba(255,255,255,.035)}
+.tile.focus{background:rgba(20,19,16,.35);outline-color:#ece7df;opacity:1}
 
-.app{width:168px;padding:14px;text-align:center}
+.app{width:152px;padding:12px;text-align:center}
 .app img,.app .mono{display:block;width:112px;height:112px;margin:0 auto;border-radius:14px}
 .app .mono{background:#2a2825;color:#ece7df;font-family:'Outfit',sans-serif;font-size:44px;font-weight:300;line-height:112px}
 .app .nm{font-size:21px;font-weight:600;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -432,7 +434,13 @@ body{font-family:'Manrope',sans-serif;color:#ece7df;-webkit-font-smoothing:antia
 .row .dev.unused.focus{opacity:.6}
 .dev.last .st em:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#e9ad55;margin-right:10px;vertical-align:2px}
 
-.ch{width:224px;height:176px}
+.ch{width:224px;height:176px;
+  -webkit-transition:background-color .12s,outline-color .12s,-webkit-transform .12s,width .18s ease;
+  transition:background-color .12s,outline-color .12s,transform .12s,width .18s ease}
+.ch.focus:not(.sp){width:340px}
+.arranging .ch.focus:not(.sp),.recents .ch.focus:not(.sp){width:224px}
+.arranging .ch,.recents .ch,.instant-focus .ch{-webkit-transition-property:background-color,outline-color,-webkit-transform;
+  transition-property:background-color,outline-color,transform}
 .ch .num{font-family:'Outfit',sans-serif;font-size:48px;line-height:.9;font-weight:300}
 .ch .nm{font-size:21px;color:#a39d93;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ch .prog{font-size:21px;font-weight:600;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -440,6 +448,10 @@ body{font-family:'Manrope',sans-serif;color:#ece7df;-webkit-font-smoothing:antia
 .ch .bar i{display:block;height:100%;background:#a39d93}
 .ch.focus .bar i{background:#ece7df}
 .ch .next{font-size:17px;color:#6b665e;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ch .scrolling .scroll-text{display:inline-block;min-width:100%;vertical-align:top;position:relative}
+.ch .scroll-copy{position:absolute;left:100%;top:0;margin-left:48px}
+.ch .scrolling{text-overflow:clip}
 
 /* The apps' recommendations: each app's own picture, 16:9 */
 /* border-box: the 240px picture and 10px each side, so the focus outline frames all of it */
@@ -701,8 +713,11 @@ html.faded #stage{opacity:0}
 html.guidewait #stage>*:not(#guide){visibility:hidden}
 
 @media (prefers-reduced-motion:reduce){
-  .track,#toast,.tile,#folder,#folderGrid,#hits,.hit,.chip,#finder,#rail,#rail svg,#ask,html.fades #stage,
+  .track,#toast,.tile,#scrim,#folder,#folderGrid,#hits,.hit,.chip,#finder,#rail,#rail svg,#ask,html.fades #stage,
   #band,#chlist,#clItems,#adder,#adItems,#adAsk,#preview.full,#rows{-webkit-transition:none;transition:none}
+  .ch .scroll-text{display:inline!important;-webkit-animation:none!important;animation:none!important}
+  .ch .scroll-copy{display:none}
+  .ch .scrolling{text-overflow:ellipsis}
 }
 /* Each kind of motion switched off on its own from the layout (applyMotion).
    On body, as the fade's classes take html's. */
@@ -711,6 +726,7 @@ body.no-slide #recents,body.no-slide #finder,body.no-slide #folder,body.no-slide
 /* Outfit lacks Vietnamese horn and stacked-tone glyphs; use Manrope for text headings in Vietnamese. */
 html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[lang="vi"] #pvNameTitle,html[lang="vi"] .dev .nm,html[lang="vi"] #recents h2,html[lang="vi"] #recents .empty b,html[lang="vi"] #folder h2,html[lang="vi"] #fault h1,html[lang="vi"] #query,html[lang="vi"] .hit .ttl,html[lang="vi"] .tv .gname,html[lang="vi"] #bdName,html[lang="vi"] #pmsg b,html[lang="vi"] #clGroup,html[lang="vi"] #adder h2,html[lang="vi"] #adQuery{font-family:'Manrope',sans-serif}
 </style>
+<style id="channel-title-scroll"></style>
 </head>
 <body>
 <div id="stage" class="no-search no-clock">
@@ -991,6 +1007,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       renderTvPreviewInfo: renderTvPreviewInfo,
       renderWhenStill: renderWhenStill,
       rowChanged: rowChanged,
+      queueChannelTitles: queueChannelTitles,
       rowOff: rowOff,
       showHits: showHits,
       stageClass: function () { return stageClass.apply(null, arguments); },
@@ -1077,6 +1094,12 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   var wallVideoInputAt = Date.now(), wallVideoIdleTimer = null;
 
   function $(id) { return document.getElementById(id); }
+  function motionNow() {
+    // The TV can correct its clock after boot; animation timing follows elapsed time.
+    var clock = window.performance;
+    return clock && typeof clock.now === 'function' ? Math.floor(clock.now()) : Date.now();
+  }
+
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   // The hour cycle, and the time to go with it, as the TV's setting has it:
   // 12-hour time names the half of the day, 24-hour time adds
@@ -1604,12 +1627,12 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     ch: function (c, i) {
       var cls = 'tile ch' + (hidden('ch', c.id) ? ' hidden' : '');
       var shows = guideData[c.id] || [];
-      var body = '<div class="num">' + esc(c.number) + '</div><div class="nm">' + esc(c.name) + '</div>';
+      var body = '<div class="num">' + esc(c.number) + '</div><div class="nm"><span class="scroll-text">' + esc(c.name) + '</span></div>';
       if (shows.length) {
         var on = shows[0], pct = Math.max(0, Math.min(100, (Date.now() - on.start) / (on.end - on.start) * 100));
-        body += '<div class="prog">' + esc(on.title) + '</div><div class="bar"><i></i></div>';
+        body += '<div class="prog"><span class="scroll-text">' + esc(on.title) + '</span></div><div class="bar"><i></i></div>';
         barWidths.push(Math.round(pct * 10) / 10 + '%');
-        if (shows[1]) body += '<div class="next">' + esc(hm(new Date(shows[1].start)) + ' ' + shows[1].title) + '</div>';
+        if (shows[1]) body += '<div class="next"><span class="scroll-text">' + esc(hm(new Date(shows[1].start)) + ' ' + shows[1].title) + '</span></div>';
       }
       return '<div class="' + cls + '" data-c="' + i + '">' + body + hiddenLabel + '</div>';
     },
@@ -1617,20 +1640,20 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       if (c.guide) {
         return '<div class="tile ch tv add" data-c="' + i + '"><div class="glyph"><svg viewBox="0 0 48 36" width="48" height="36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
           '<path d="M2 6h10M18 6h28M2 18h22M30 18h16M2 30h6M14 30h32"/></svg></div>' +
-          '<div class="nm">' + esc(c.name) + '</div></div>';
+          '<div class="nm"><span class="scroll-text">' + esc(c.name) + '</span></div></div>';
       }
       if (c.add) {
         return '<div class="tile ch tv add" data-c="' + i + '"><div class="glyph"><span class="mono">+</span></div>' +
-          '<div class="nm">' + esc(c.name) + '</div><div class="prog quiet">' + esc(t('home.tv.addDesc', 'From your playlist')) + '</div></div>';
+          '<div class="nm"><span class="scroll-text">' + esc(c.name) + '</span></div><div class="prog quiet">' + esc(t('home.tv.addDesc', 'From your playlist')) + '</div></div>';
       }
       var bad = iptv.tvUnplayable(c), on = bad ? null : iptv.tvNow(c.id);
       var cls = 'tile ch tv' + (bad ? ' gone' : '') + (iptv.hasLogo(c) ? '' : ' nologo');
-      var body = '<div class="glyph">' + iptv.glyphHtml(c, true) + '</div><div class="nm">' + esc(c.name) + '</div>';
+      var body = '<div class="glyph">' + iptv.glyphHtml(c, true) + '</div><div class="nm"><span class="scroll-text">' + esc(c.name) + '</span></div>';
       if (on) {
-        body += '<div class="prog">' + esc(on.title) + '</div><div class="bar"><i></i></div>';
+        body += '<div class="prog"><span class="scroll-text">' + esc(on.title) + '</span></div><div class="bar"><i></i></div>';
         barWidths.push(Math.round(iptv.pctOf(on) * 10) / 10 + '%');
         var nx = iptv.tvNext(c.id);
-        if (nx) body += '<div class="next">' + esc(hm(new Date(nx.start)) + ' ' + nx.title) + '</div>';
+        if (nx) body += '<div class="next"><span class="scroll-text">' + esc(hm(new Date(nx.start)) + ' ' + nx.title) + '</span></div>';
       } else {
         // No guide: the group where the programme would be.
         body += '<div class="prog quiet">' + esc(bad || c.group || '') + '</div>';
@@ -2066,6 +2089,8 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   function setClass(el, name) { if (el.className !== name) el.className = name; }
 
   function applyFocus(instant, noScroll) {
+    // Newly drawn channel cards take their focused width before rows are measured.
+    if (instant) document.body.classList.add('instant-focus');
     var rows = document.querySelectorAll('.row');
     for (var ri = 0; ri < rows.length; ri++) {
       var rowEl = rows[ri], kind = rowEl.getAttribute('data-key'), active = ri === state.row && state.bar < 0 && !state.rail;
@@ -2082,7 +2107,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       // stays where it was left.
       if (!noScroll && active) scrollTrack(rowEl, tiles[c], instant);
     }
-    if (!noScroll) keepRowInView(instant);
+    if (!noScroll) keepRowInView(instant || !smoothScroll);
     syncHaKeys();
     for (var b = 0; b < BAR.length; b++) setClass($(BAR[b]), 'btn' + (state.bar === b ? ' focus' : ''));
     setClass($('rail'), state.rail && !finder.open ? 'focus' : '');
@@ -2108,7 +2133,117 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       // The bar's words can change its height, so measure it again now they are set.
       rowsAboveBanner();
     }
+    if (instant) {
+      void $('stage').offsetWidth;
+      document.body.classList.remove('instant-focus');
+    }
+    // Snapped widths have no transitionend event to clamp the previous row.
+    if (state.arranging || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) placeRows();
+    queueChannelTitles(instant ? 0 : 200);
     followPreview();
+  }
+
+  var channelScroll = { tile: null, key: '', started: 0, labels: [] };
+  var channelTitleTimer = null, channelWidthFrame = null, channelWidthRows = {};
+
+  function queueChannelTitles(delay) {
+    clearTimeout(channelTitleTimer);
+    channelTitleTimer = null;
+    if (!layout || (rowKey() !== 'ch' && rowKey() !== 'iptv') || state.bar >= 0 || document.hidden || state.arranging || recents.open || recents.loading || finder.open || folder.open || iptv.player.open || iptv.adder.open || iptv.guide.open || state.rail) {
+      return clearChannelScroll();
+    }
+    if (channelScroll.tile && !/\bfocus\b/.test(channelScroll.tile.className)) clearChannelScroll();
+    channelTitleTimer = setTimeout(function () {
+      channelTitleTimer = null;
+      scrollChannelTitles();
+    }, delay);
+  }
+
+  function clearChannelScroll() {
+    clearTimeout(channelTitleTimer);
+    channelTitleTimer = null;
+    channelScroll.labels.forEach(function (label) {
+      var copy = label.querySelector('.scroll-copy');
+      if (copy) copy.parentNode.removeChild(copy);
+      label.className = label.className.replace(/ scrolling\b/g, '');
+    });
+    $('channel-title-scroll').textContent = '';
+    channelScroll = { tile: null, key: '', started: 0, labels: [] };
+  }
+
+  function scrollChannelTitles() {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var tile = !document.hidden && !state.arranging && !recents.open && !recents.loading && !finder.open && !folder.open && !iptv.player.open && !iptv.adder.open && !iptv.guide.open && !state.rail && !reduce
+      ? document.querySelector('#rows .row.active .ch.focus') : null;
+    if (!tile) return clearChannelScroll();
+    var kind = rowKey(), channel = items(kind)[colOf(kind)];
+    if (!channel) return clearChannelScroll();
+    var labels = tile.querySelectorAll('.gname,.nm,.prog,.next'), measured = [], key = channel.id;
+    for (var i = 0; i < labels.length; i++) {
+      var text = labels[i].querySelector('.scroll-text');
+      if (!text) continue;
+      var title = text.firstChild ? text.firstChild.nodeValue : '';
+      var width = text.offsetWidth || labels[i].scrollWidth;
+      var distance = Math.ceil(width - labels[i].clientWidth);
+      key += '|' + title.length + ':' + title + ':' + distance;
+      if (distance > 1) measured.push({ label: labels[i], text: text, title: title, width: width, index: i, selector: labels[i].className.split(' ')[0] });
+    }
+    if (channelScroll.tile === tile && channelScroll.key === key) return;
+    // Catalogue and guide refreshes replace the tiles; keep the same title's
+    // animation phase so a refresh does not jump back to its beginning.
+    var started = channelScroll.key === key ? channelScroll.started : motionNow();
+    clearChannelScroll();
+    channelScroll.tile = tile;
+    channelScroll.key = key;
+    channelScroll.started = started;
+    var rules = [];
+    measured.forEach(function (entry) {
+      var duration = Math.round((entry.width + 48) / 45 * 1000);
+      var elapsed = Math.max(0, motionNow() - started);
+      var delay = elapsed < 700 ? 700 - elapsed : -((elapsed - 700) % duration);
+      var first = '-webkit-transform:translateX(0);transform:translateX(0)';
+      var last = '-webkit-transform:translateX(-' + (entry.width + 48) + 'px);transform:translateX(-' + (entry.width + 48) + 'px)';
+      var frames = '0%{' + first + '}100%{' + last + '}';
+      var name = 'channelTitle' + entry.index;
+      var animation = name + ' ' + duration + 'ms linear ' + delay + 'ms infinite';
+      entry.label.className += ' scrolling';
+      var copy = document.createElement('span');
+      copy.className = 'scroll-copy';
+      copy.setAttribute('aria-hidden', 'true');
+      copy.textContent = entry.title;
+      entry.text.appendChild(copy);
+      channelScroll.labels.push(entry.label);
+      var selector = '.ch.focus .' + entry.selector + '.scrolling .scroll-text';
+      rules.push('@-webkit-keyframes ' + name + '{' + frames + '}@keyframes ' + name + '{' + frames + '}' +
+        selector + '{-webkit-animation:' + animation + ';animation:' + animation + '}');
+    });
+    $('channel-title-scroll').textContent = rules.join('\n');
+  }
+
+  // The width settles after focus is applied; recheck the visible area and
+  // title overflow using the card's final size.
+  function channelWidthChanged(e) {
+    var tile = e.target;
+    if (e.propertyName !== 'width' || !/\bch\b/.test(tile.className)) return;
+    var row = tile.parentNode;
+    while (row && !/\brow\b/.test(row.className || '')) row = row.parentNode;
+    if (!row) return;
+    channelWidthRows[keyOf(row)] = row;
+    if (channelWidthFrame !== null) return;
+    channelWidthFrame = nextFrame(function () {
+      channelWidthFrame = null;
+      var changed = channelWidthRows;
+      channelWidthRows = {};
+      for (var key in changed) {
+        var rowEl = changed[key];
+        if (rowEl.parentNode !== $('rows')) continue;
+        var focused = rowEl.querySelector('.tile.focus');
+        if (focused && !pointing) scrollTrack(rowEl, focused, false);
+        // Leaving a row shrinks its old focus while the next row expands.
+        else placeRows();
+      }
+      queueChannelTitles(0);
+    });
   }
 
   // ---------------------------------------------------------------- scrolling
@@ -2901,6 +3036,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       $('news').className = 'none';
       $('newsRun').innerHTML = '';
       stageClass();
+      if (!document.hidden) keepRowInView(!smoothScroll);
       return;
     }
     var key = JSON.stringify([boardItems, items]);
@@ -2914,6 +3050,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     newsShown = true;
     startNewsRun();
     stageClass();
+    if (!document.hidden) keepRowInView(!smoothScroll);
   }
   function newsRunEnded() {
     if (!runFlips) startNewsRun();
@@ -3385,6 +3522,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     var iptvUp = !!(iptv.player.open || iptv.guide.open);
     if (iptvUp !== iptvWasUp) { iptvWasUp = iptvUp; beat(); }
     applyPointer(false);
+    queueChannelTitles(200);
     followPreview();
     rowsAboveBanner();
   }
@@ -6257,9 +6395,10 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       var hRgb = hexRgb(highlight);
       var focusRgba = rgbaStr(hRgb, 1, '.86');
       var tileRgba = rgbaStr(hRgb, 0.6, '.45');
-      css = css.replace(/rgba\(20,19,16,\.86\)|rgba\(12,11,10,\.45\)|#24211b\b/g, function (m) {
+      css = css.replace(/rgba\(20,19,16,\.(?:35|86)\)|rgba\(12,11,10,\.45\)|#24211b\b/g, function (m) {
         if (m === 'rgba(12,11,10,.45)') return tileRgba;
         if (m === '#24211b') return highlight;
+        if (m === 'rgba(20,19,16,.35)') return rgbaStr(hRgb, 1, '.35');
         return focusRgba;
       });
     }
@@ -6727,6 +6866,9 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }
 
   window.addEventListener('resize', fit);
+  window.addEventListener('load', function () { queueChannelTitles(200); });
+  document.addEventListener('transitionend', channelWidthChanged);
+  document.addEventListener('webkitTransitionEnd', channelWidthChanged);
   document.addEventListener('keydown', noteOkKey, true);
   document.addEventListener('keydown', function () { keyAt = Date.now(); }, true);
   document.addEventListener('keydown', noteWallVideoInput, true);

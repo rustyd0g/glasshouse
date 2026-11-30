@@ -117,7 +117,7 @@
      * no logo, a tile has the channel's name in its place (named); the guide,
      * the list and the band, which name it beside, have nothing.
      */
-    function nameHtml(it) { return '<span class="gname">' + esc(it.name) + '</span>'; }
+    function nameHtml(it) { return '<span class="gname"><span class="scroll-text">' + esc(it.name) + '</span></span>'; }
     function hasLogo(it) {
       if (!it.logo || (h.layout() && h.layout().showTvLogos === false)) return false;
       var look = null;
@@ -146,10 +146,11 @@
           if (name === null) { parent.removeChild(this); return; }
           var span = document.createElement('span');
           span.className = 'gname';
-          span.textContent = name;
+          span.innerHTML = '<span class="scroll-text">' + esc(name) + '</span>';
           parent.replaceChild(span, this);
           var tile = parent.parentNode;
           if (tile && tile.className.indexOf('nologo') === -1) tile.className += ' nologo';
+          h.queueChannelTitles(0);
         };
         if (img.getAttribute('data-judge')) {
           if (img.complete && img.naturalWidth) judgeLogo(img);
