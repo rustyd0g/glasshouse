@@ -383,7 +383,7 @@ server stop and switch-off, including delayed power-on reason replies, and
 a wake with Quick Start+ on, where LG's own auto launch value is read and
 nothing is opened with Home already in front.
 
-`test-home-boot.js` runs the boot hook's Home launch function alone in a temporary directory, with `luna-send` replaced. It covers Home-first, Live TV and HDMI starts, apps or inputs selected since boot, unknown foreground or starting apps, auto launch off or held off, power-on reason gates, the standalone target on older webOS, and a boot marker written only after a successful launch. It runs none of the hook's mounts, process stops or service commands.
+`test-home-boot.js` runs the boot hook's Home launch function alone in a temporary directory, with `luna-send` replaced. It covers Home-first, Live TV and HDMI starts, apps or inputs selected since boot, unknown foreground or starting apps, auto launch off or held off, a saved Off choice overriding LG's On, power-on reason gates, the standalone target on older webOS, and a boot marker written only after a successful launch. It runs none of the hook's mounts, process stops or service commands.
 
 ## Home Assistant
 
@@ -435,6 +435,12 @@ For the TV app dashboard, checks verify the two-column layout geometry (the row 
 `test-home-counts.js` checks independent row-count visibility, empty-channel guidance and the TV app's controls in Alternative View. `test-home.js` covers defaults, saving, Reset, boolean validation and migration from older Home visibility settings.
 
 Home appearance browser checks cover focus colours, compact app cards and More apps, independent counts through both dashboards, and channel expansion with normal and reduced motion. Moving through Channels to Inputs must keep the last card within bounds without measuring Apps. Channel titles loop through their full length without resetting during refreshes. Row visibility checks keep the focused row in view when the news strip appears or disappears.
+
+Compatibility checks cover centred rows with expanding channels, the clock's positions in both views and shaped focus frames. Sport now keeps its native card width and two-line titles. Logo-free and broken-logo channel titles scroll through the IPTV module's host interface. Preset tests preserve the independent input and channel counts when applying and undoing layouts.
+
+Pointer checks cover both webOS bridges, relaunch and visibility events in either order, focus and resumed pointer movement, and the pointer-off choice. Return checks settle interrupted row scrolling and close entity cards before refresh replies. With the same catalogue, programme progress advances without measuring an inactive Channels row. The checks also cover focus returning from the search rail and a relaunch that finishes while hidden. The guide refreshes and long titles scroll again when the page appears.
+
+Source and picture checks reject stale replies after returning. Shared refresh checks keep reads for different channel lists separate and pause optional requests while hidden without stopping heartbeats.
 
 ## Documentation
 
