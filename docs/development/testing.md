@@ -420,6 +420,10 @@ For the TV app dashboard, checks verify the two-column layout geometry (the row 
 
 Home appearance browser checks cover focus colours, compact app cards and More apps, independent counts through both dashboards, and channel expansion with normal and reduced motion. Channel titles loop through their full length without resetting during refreshes. Row visibility checks keep the focused row in view when the news strip appears or disappears.
 
+Compatibility checks cover centred rows with expanding channels, the clock's positions in both views and shaped focus frames. Sport now keeps its native card width and two-line titles. Logo-free and broken-logo channel titles scroll through the IPTV module's host interface. Preset tests preserve the independent input and channel counts when applying and undoing layouts.
+
+Pointer checks cover both webOS bridges, relaunch and visibility events in either order, focus and resumed pointer movement, and the pointer-off choice. Return checks settle interrupted row scrolling and close light controls before refresh replies. Source and picture checks reject stale replies after returning. Shared refresh checks keep reads for different channel lists separate and pause optional requests while hidden without stopping heartbeats. The Home view uses upstream rendering and focus handling; checks do not require custom row caches or retention of nodes when rows are rearranged.
+
 ## Documentation
 
 [`docs.yml`](https://github.com/rorygallagher2024/glasshouse/blob/main/.github/workflows/docs.yml) builds this site on each pull request that changes it, with every

@@ -1060,6 +1060,8 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     else animRun();
   }
 
+  var refreshGeneration = 0, pendingRefreshes = Object.create(null);
+
   var data = null;       // the catalogue: apps, devices, channels, order
   var layout = null;     // rows, order, sort, hidden, channels, hintSeen, picture, show*
   var guideData = {};
@@ -1166,6 +1168,19 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }
   function getJson(url, cb) { request('GET', url + (url.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now(), null, cb); }
   function postJson(url, body, cb) { request('POST', url, body || {}, cb || function () {}); }
+
+  function refreshJson(url, apply, done, scope) {
+    var generation = refreshGeneration, revision = layoutRevision;
+    var key = url + '@' + generation + '/' + revision + '/' + (scope || '');
+    var waiting = pendingRefreshes[key];
+    if (waiting) { if (done) waiting.push(done); return; }
+    waiting = pendingRefreshes[key] = done ? [done] : [];
+    getJson(url, function (r) {
+      delete pendingRefreshes[key];
+      var accepted = generation === refreshGeneration && revision === layoutRevision && apply(r) !== false;
+      waiting.forEach(function (cb) { cb(accepted); });
+    });
+  }
 
   // ---------------------------------------------------------------- stage
 
@@ -2554,11 +2569,14 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   var cursorHidden = false;
   function pointerOff() { return !!layout && layout.showPointer === false; }
   function applyPointer(again) {
+    if (document.hidden) return;
     var off = pointerOff();
-    if (off === cursorHidden && !(off && again)) return;
+    if (off === cursorHidden && !again) return;
     cursorHidden = off;
     try {
-      if (window.PalmSystem && PalmSystem.setCursor) PalmSystem.setCursor(off ? 'blank' : 'default', 0, 0);
+      var system = window.webOSSystem;
+      if (!system || typeof system.setCursor !== 'function') system = window.PalmSystem;
+      if (system && typeof system.setCursor === 'function') system.setCursor(off ? 'blank' : 'default', 0, 0);
     } catch (e) {}
     if (off) stopPointing();
   }
@@ -2675,14 +2693,16 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
    */
   var picture = null;
   var pictureRevision = 0;
-  var pictureSource = null;
+  var pictureSource = null, picturePending = null;
   var HDR_NAMES = { hdr10: 'HDR10', hlg: 'HLG', dolby_vision: t('home.plate.dolby', 'Dolby Vision'), technicolor: t('home.plate.technicolor', 'Technicolor HDR') };
 
   function refreshPicture() {
-    var revision = ++pictureRevision;
+    if (document.hidden) return;
     var kind = lastOn.kind;
     if (!layout || layout.picture !== true) kind = null;
     if (kind !== 'input' && kind !== 'channel' && kind !== 'app') {
+      pictureRevision++;
+      picturePending = null;
       pictureSource = null;
       picture = null;
       return renderPicture();
@@ -2694,8 +2714,15 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       picture = null;
       renderPicture();
     }
+    var generation = refreshGeneration, layoutAtStart = layoutRevision;
+    var pending = source + '@' + generation + '/' + layoutAtStart;
+    if (picturePending === pending) return;
+    var revision = ++pictureRevision;
+    picturePending = pending;
     getJson('/api/home/picture?kind=' + kind + which, function (r) {
       if (revision !== pictureRevision) return;
+      picturePending = null;
+      if (document.hidden || generation !== refreshGeneration || layoutAtStart !== layoutRevision) return;
       picture = r && r.ok ? r : null;
       renderPicture();
     });
@@ -5000,6 +5027,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }
   function onPointer(e) {
     if (pointerOff()) return;
+    if (!pointing) restorePointerCursor();
     soundFrom = 'pointer';
     pointerX = e.clientX;
     pointerY = e.clientY;
@@ -5007,6 +5035,11 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     hoverTile(e.target);
     aim();
   }
+  function restorePointerCursor() {
+    // Reapply the chosen shape after another app; webOS controls visibility.
+    applyPointer(true);
+  }
+
   // Focuses the tile under the pointer, without moving its row.
   function hoverTile(target) {
     if (layoutBusy || !data || !layout) return;
@@ -5135,7 +5168,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     { key: 'evening', from: 17, strength: 0.72 },
     { key: 'night', from: 21, strength: 0.65 }
   ];
-  var wallShown = null, wallFront = 0;
+  var wallShown = null, wallFront = 0, wallLoading = null, wallRequest = 0;
   /*
    * ?wall=morning or ?hour=19 shows another slot, to check each one, as does
    * launching the app with { wall } or { hour }: a running app gets them at
@@ -5339,6 +5372,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
 
   function updateWall() {
     syncAnim();
+    if (document.hidden && wallChoice !== 'video') return;
     var slot = wallSlot(), shuffled = wallChoice === 'shuffle';
     if ($('wallShade')) $('wallShade').style.display = wallChoice === 'video' && anim.style === 'off' ? 'block' : 'none';
     if (wallChoice === 'video') {
@@ -5379,6 +5413,9 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     wallVideoKey = '';
     var picture = shuffled && anim.style === 'off' && wallAvailable ? shufflePick() : null;
     if (anim.style !== 'off' || !wallAvailable || (shuffled ? !picture : wallSlots && !wallSlots[slot.key])) {
+      if (wallShown === null && wallLoading === null) return;
+      wallRequest++;
+      wallLoading = null;
       var blank = $('wall').querySelectorAll('.layer');
       for (var b = 0; b < blank.length; b++) { blank[b].style.opacity = 0; blank[b].style.backgroundImage = ''; }
       wallShown = null;
@@ -5386,14 +5423,22 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     }
     // A shuffled picture's name never changes, so it needs no revision.
     var revision = wallRevision, id = (shuffled ? 'p:' + picture : slot.key + '@' + revision) + '@' + slot.strength;
-    if (id === wallShown) return;
+    if (id === wallShown) {
+      if (wallLoading !== null) { wallRequest++; wallLoading = null; }
+      return;
+    }
+    if (id === wallLoading) return;
+    var request = ++wallRequest;
+    wallLoading = id;
     var layers = $('wall').querySelectorAll('.layer');
     var next = layers[1 - wallFront], prev = layers[wallFront];
     var src = shuffled ? '/api/home/wallpaper?slot=shuffle&id=' + encodeURIComponent(picture)
       : '/api/home/wallpaper?slot=' + slot.key + '&v=' + encodeURIComponent(revision);
     var img = new Image();
     img.onload = function () {
-      if (!wallAvailable || anim.style !== 'off') return;
+      if (request !== wallRequest) return;
+      wallLoading = null;
+      if (document.hidden || !wallAvailable || anim.style !== 'off') return;
       if (shuffled ? wallChoice !== 'shuffle' || shuffle.id !== picture
         : wallChoice === 'shuffle' || wallRevision !== revision || wallSlot().key !== slot.key) return;
       wallShown = id;
@@ -5402,6 +5447,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       prev.style.opacity = 0;
       wallFront = 1 - wallFront;
     };
+    img.onerror = function () { if (request === wallRequest) wallLoading = null; };
     img.src = src;
   }
 
@@ -6540,7 +6586,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     refreshNow(function () {
       mine.nowBack = true;
       answerLoad(mine.waiting, 'onNow');
-    });
+    }, true);
   }
 
   /*
@@ -6563,10 +6609,11 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }
 
   var nowSent = 0, nowApplied = 0;
-  function refreshNow(cb) {
+  function refreshNow(cb, allowHidden) {
+    if (document.hidden && !allowHidden) { if (cb) cb(false); return; }
     var request = ++nowSent;
-    getJson('/api/home/now', function (r) {
-      if (r && request > nowApplied) {
+    refreshJson('/api/home/now', function (r) {
+      if (r && (!document.hidden || allowHidden) && request > nowApplied) {
         nowApplied = request;
         var same = JSON.stringify(r) === JSON.stringify(lastOn);
         lastOn = r;
@@ -6574,21 +6621,18 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
         refreshPicture();
         if (!same && data && !state.arranging) renderWhenStill();
       }
-      if (cb) cb();
-    });
+    }, cb);
   }
 
-  var guideRequest = 0;
   function refreshGuide() {
-    var request = ++guideRequest;
-    if (!layout || !layout.channels.length) return;
+    if (document.hidden || !layout || !layout.channels.length) return;
     var channels = JSON.stringify(layout.channels);
-    getJson('/api/home/guide', function (r) {
-      if (request !== guideRequest || channels !== JSON.stringify(layout.channels)) return;
+    refreshJson('/api/home/guide', function (r) {
+      if (document.hidden || channels !== JSON.stringify(layout.channels)) return false;
       if (!r || !r.guide || JSON.stringify(r.guide) === JSON.stringify(guideData)) return;
       guideData = r.guide;
       if (!state.arranging && data) renderWhenStill();
-    });
+    }, null, channels);
   }
 
   /*
@@ -6780,7 +6824,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
           }
           sleeps = r.sleeps;
         }
-        if (r.layoutVersion && layoutVersion && r.layoutVersion !== layoutVersion && !state.arranging && !layoutBusy) load(null, false, null, sentBefore);
+        if (!document.hidden && r.layoutVersion && layoutVersion && r.layoutVersion !== layoutVersion && !state.arranging && !layoutBusy) load(null, false, null, sentBefore);
         return;
       }
       if (++beatFails === 3) $('fault').className = 'show';
@@ -6798,6 +6842,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     // A key since the return makes this a Home press of its own.
     if (returnedGen === hiddenGen && returnedBy === 'shown' && Date.now() - returnedAt < 2000 && keyAt < returnedAt) {
       returnedBy = 'both';
+      applyPointer(true);
       readLaunchParams();
       updateWall();
       if (data) { openAskedGuide(); openAskedPlay(); }
@@ -6807,6 +6852,8 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }
 
   function returned(by) {
+    rest(false);
+    refreshGeneration++;
     cancelDarken();
     var sentBefore = cataloguesSent;
     returnedGen = hiddenGen;
@@ -6853,6 +6900,8 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       if (!tracks.hasOwnProperty(key)) continue;
       tracks[key].x = tracks[key].target;
       tracks[key].v = 0;
+      // Settle displayed scroll positions before refresh replies arrive.
+      paint(key);
     }
     if (state.arranging) setArranging(false);
     beat();
@@ -6897,6 +6946,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
     if (!(e.detail && e.detail.visibility)) stopPointing();
     else applyPointer(true);
   });
+  window.addEventListener('focus', restorePointerCursor);
   document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) stopPointing(); });
   document.addEventListener('mousedown', function (e) {
     if (e.button !== 0 || pointerOff() || !data || !layout || layoutBusy) return;
@@ -6952,7 +7002,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   document.addEventListener('visibilitychange', function () {
     // Hidden behind an app, which may need the decoder the wallpaper holds.
     // A frame gap across the time hidden is not a stall.
-    if (document.hidden) { hiddenGen++; if (trace) trace.last = 0; animStop(); leaveScreen(); unloadWallVideo(); syncHaPolling(); }
+    if (document.hidden) { hiddenGen++; if (trace) trace.last = 0; animStop(); leaveScreen(); unloadWallVideo(); syncHaPolling(); clearChannelScroll(); }
     // Shown again: the first gap counts from here, so the work of the return is in it.
     else {
       cancelDarken();
@@ -6961,6 +7011,7 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
       else {
         // The relaunch ran while the page was hidden, when the wallpaper and
         // the live preview wait for it to show.
+        applyPointer(true);
         updateWall();
         followPreview();
       }
@@ -6987,7 +7038,8 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   $('newsRun').addEventListener('webkitAnimationIteration', newsRunEnded);
   $('newsRun').addEventListener('animationiteration', newsRunEnded);
   setInterval(function () {
-    renderNow(); updateWall(); if (!document.hidden) refreshPicture();
+    if (document.hidden) return;
+    renderNow(); updateWall(); refreshPicture();
     if (iptv.guide.open) {
       // Left open, it reads the schedule afresh now and then.
       if (Date.now() - iptv.guide.loadedAt > iptv.GUIDE_CACHE_MS) iptv.clearGuideCache();
@@ -6996,11 +7048,12 @@ html[lang="vi"] #srcTitle,html[lang="vi"] #plMode,html[lang="vi"] #pvMode,html[l
   }, 15000);
   // The programmes' progress bars move on every minute, whatever the replies.
   setInterval(function () {
+    if (document.hidden) return;
     refreshNow();
     refreshGuide();
     if (data && !state.arranging) renderWhenStill();
   }, 60000);
-  setInterval(function () { if (!state.arranging) load(); }, 5 * 60000);
+  setInterval(function () { if (!document.hidden && !state.arranging) load(); }, 5 * 60000);
   setInterval(driftTick, DRIFT_STEP_MS);
 })();
 </script>

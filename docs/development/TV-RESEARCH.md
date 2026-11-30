@@ -4622,6 +4622,28 @@ one that is not running fails at once. The C2 has neither file. On the C2 the
 hub starts `/usr/sbin/accountmanager` on demand, and with a program that exits
 at once mounted over it, the same call was still waiting after 90 s.
 
+## Invisible pointer after returning to Home (C3, webOS 10)
+
+Reported on a C3 running LG's webOS 25: after returning from an app, pointer
+movement still highlights Home's cards but the cursor is sometimes invisible.
+The cause has not been confirmed on hardware.
+
+LG's [webOS Chromium cursor bridge](https://github.com/webosose/chromium108/blob/master/src/neva/injection/renderer/webossystem/webossystem_injection.cc)
+accepts `setCursor('default')` to restore the native shape, separately from
+visibility. Its `setCursorHidden(false)` does not show the cursor: that method
+only handles hiding. Home restores the shape on return, focus and resumed
+pointer input, leaving visibility to webOS. The loading page also uses the
+default cursor rather than requesting a blank one.
+
+On 1 November 2026, the C3 (webOS 10.2.2) had no pointer or hover response on
+Home while arrows and OK still worked, and the pointer worked in other apps.
+Surface-manager reported Home as the focused fullscreen window and the only
+foreground card; the remote's motion engine reported enabled. Killing only
+Home through `com.palm.webappmanager/killApp` with
+`{"appId":"com.webos.app.home"}`, then launching Home again, restored both the
+pointer and hover in a fresh web process. No page or setting was changed. Its
+cause and recurrence conditions remain unconfirmed.
+
 ## LG Guide covering Glasshouse Home (C3, webOS 10.2.2)
 
 On 16 November 2026, LG's broadcast Guide was visible while

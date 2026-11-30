@@ -188,6 +188,7 @@ async function visitHomePicture(browser, base, problems) {
     signal: { width: 3840, height: 2160, hz: 24, chroma: 'YCbCr 4:4:4', bits: 10, hdr: 'hdr10' } };
   const netflix = { ok: true, range: 'dolbyHdr', mode: { display: 'Dolby Vision Cinema Bright' }, light: 100, oled: true,
     signal: { width: 3840, height: 2160, hz: 23.98, hdr: 'dolby_vision', played: true } };
+  let appPicture = netflix;
   const asleep = { ok: true, range: null, mode: null, light: null, oled: true, signal: null };
   let source = { kind: 'input', port: 4, title: 'HDMI 4' };
   let releaseCatalogue = null, latePicture = null, holdPicture = false, pictureReads = 0;
@@ -207,7 +208,7 @@ async function visitHomePicture(browser, base, problems) {
     if (url.pathname.endsWith('/now')) return reply(route, source);
     if (url.pathname.endsWith('/picture')) {
       pictureReads++;
-      const body = url.searchParams.get('kind') === 'app' ? netflix : url.searchParams.get('port') === '2' ? asleep : hdmi4;
+      const body = url.searchParams.get('kind') === 'app' ? appPicture : url.searchParams.get('port') === '2' ? asleep : hdmi4;
       if (holdPicture) {
         holdPicture = false;
         latePicture = () => reply(route, body);
@@ -267,6 +268,14 @@ async function visitHomePicture(browser, base, problems) {
     await latePicture();
     await page.waitForTimeout(100);
     if (await page.locator('#plMode').textContent() !== 'Dolby Vision Cinema Bright') problems.push('Home picture: a late HDMI reply replaced the app picture');
+    await delayPicture();
+    appPicture = Object.assign({}, netflix, { mode: { display: 'Dolby Vision Cinema Dark' } });
+    const beforeReturn = pictureReads;
+    await returned();
+    if (pictureReads === beforeReturn) problems.push('Home picture: returning to the same source reused a pre-return picture read');
+    await latePicture();
+    await page.waitForTimeout(100);
+    if (await page.locator('#plMode').textContent() !== 'Dolby Vision Cinema Dark') problems.push('Home picture: a pre-return reply restored stale details for the same source');
     await delayPicture();
     layout.picture = false;
     await returned();
@@ -2783,6 +2792,16 @@ async function visitHomePointerOff(browser, base, problems) {
     await page.waitForSelector('#rows .tile.focus');
     const cursor = await page.evaluate(() => window.__cursor.slice());
     if (cursor[cursor.length - 1] !== 'blank') problems.push('Home pointer off: the cursor was not hidden (' + cursor.join(', ') + ')');
+    for (const event of ['webOSRelaunch', 'focus', 'cursorStateChange']) {
+      await page.evaluate(event => {
+        window.__cursor = [];
+        if (event === 'focus') window.dispatchEvent(new Event(event));
+        else if (event === 'cursorStateChange') document.dispatchEvent(new CustomEvent(event, { detail: { visibility: true } }));
+        else document.dispatchEvent(new Event(event));
+      }, event);
+      const shapes = await page.evaluate(() => window.__cursor);
+      if (!shapes.length || shapes.some(shape => shape !== 'blank')) problems.push('Home pointer off: ' + event + ' restored the pointer');
+    }
     const last = await page.locator('#rows .tile[data-c="3"]').boundingBox();
     await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
     await page.waitForTimeout(300);
@@ -6172,6 +6191,306 @@ async function visitHomeToggles(browser, base, problems) {
 }
 
 
+async function visitHomeCursor(browser, base, problems) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  page.on('pageerror', e => problems.push('Home cursor: ' + e.message));
+  await page.addInitScript(() => {
+    window.cursorRestores = [];
+    window.webOSSystem = { setCursor(shape) {
+      window.cursorRestores.push(shape);
+      document.documentElement.style.cursor = shape;
+    } };
+  });
+  const check = (ok, detail) => { if (!ok) problems.push('Home cursor: ' + detail); };
+  try {
+    await page.goto(base + '/assets/home.html');
+    await page.waitForSelector('.tile.focus');
+    for (const event of ['webOSRelaunch', 'visibilitychange', 'focus', 'cursorStateChange']) {
+      await page.evaluate(event => {
+        document.documentElement.style.cursor = 'none';
+        window.cursorRestores = [];
+        if (event === 'focus') window.dispatchEvent(new Event(event));
+        else if (event === 'cursorStateChange') document.dispatchEvent(new CustomEvent(event, { detail: { visibility: true } }));
+        else document.dispatchEvent(new Event(event));
+      }, event);
+      check(await page.evaluate(() => window.cursorRestores.includes('default') && document.documentElement.style.cursor === 'default'),
+        event + ' left the native cursor blank');
+    }
+    for (const order of [['shown', 'relaunch'], ['relaunch', 'shown']]) {
+      const missing = await page.evaluate(steps => {
+        window.homeCursorHidden = true;
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.homeCursorHidden });
+        document.dispatchEvent(new Event('visibilitychange'));
+        const missing = [];
+        for (const step of steps) {
+          document.documentElement.style.cursor = 'none';
+          window.cursorRestores = [];
+          if (step === 'shown') {
+            window.homeCursorHidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+          } else document.dispatchEvent(new Event('webOSRelaunch'));
+          if (!document.hidden && !window.cursorRestores.includes('default')) missing.push(step);
+        }
+        return missing;
+      }, order);
+      check(missing.length === 0, order.join(' then ') + ' left the native cursor blank at ' + missing.join(', '));
+    }
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent('cursorStateChange', { detail: { visibility: false } }));
+      window.cursorRestores = [];
+      document.documentElement.style.cursor = 'none';
+    });
+    check(await page.evaluate(() => window.cursorRestores.length === 0), 'hiding the pointer reset its shape');
+    await page.locator('#rows .tile').first().hover();
+    check(await page.evaluate(() => window.cursorRestores.length === 1), 'resuming pointer movement did not restore the cursor');
+    const tile = page.locator('#rows .tile').nth(1);
+    await tile.hover();
+    check(await tile.evaluate(el => el.classList.contains('focus')), 'pointer movement stopped focusing tiles');
+    check(await page.evaluate(() => window.cursorRestores.length === 1), 'every movement reset the native cursor');
+  } finally { await page.close(); }
+}
+
+
+async function visitHomeRefresh(browser, base, problems) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  page.on('pageerror', e => problems.push('Home refresh: ' + e.message));
+  const layout = { rows: ['app', 'dev', 'ch'], order: { app: [], dev: [], ch: [] },
+    hidden: { app: [], dev: [], ch: [] }, channels: ['channel'], hintSeen: true };
+  const apps = Array.from({ length: 12 }, (_, i) => ({ id: 'app' + i, title: 'App ' + i,
+    icon: '/assets/dashboard-app/assets/icon80.png' }));
+  const devices = [1, 2].map(port => ({ id: 'hdmi' + port, port, name: 'HDMI ' + port }));
+  const channels = [{ id: 'channel', number: '1', name: 'A long channel name that should scroll through its complete title' }];
+  let source = { kind: 'input', port: 1, title: 'HDMI 1' }, version = 'one';
+  let title = 'A programme title long enough to scroll continuously through this channel card';
+  const reads = {}, hold = {}, releases = {};
+  await page.route('**/api/home/**', route => {
+    const key = new URL(route.request().url()).pathname.split('/').pop();
+    const time = Date.now();
+    const body = key === 'catalogue'
+      ? { ok: true, layout, layoutVersion: version, apps, devices, channels, sources: { channels: 1 },
+          order: { app: apps.map(a => a.id).concat('lg-home'), dev: devices.map(d => d.id), ch: ['channel'] } }
+      : key === 'now' ? source
+      : key === 'guide' ? { ok: true, guide: { channel: [{ title, start: time - 600000, end: time + 3600000 }] } }
+      : { ok: true, build: 'one', layoutVersion: version };
+    const response = { contentType: 'application/json', body: JSON.stringify(body) };
+    if (route.request().method() === 'GET' || key === 'beat') reads[key] = (reads[key] || 0) + 1;
+    if (hold[key]) {
+      delete hold[key];
+      releases[key] = override => route.fulfill(override || response);
+      return;
+    }
+    return route.fulfill(response);
+  });
+  const check = (ok, detail) => { if (!ok) problems.push('Home refresh: ' + detail); };
+  async function advanceRefresh(ms) {
+    const now = page.waitForResponse(r => new URL(r.url()).pathname === '/api/home/now');
+    const guide = page.waitForResponse(r => new URL(r.url()).pathname === '/api/home/guide');
+    await page.clock.fastForward(ms);
+    await Promise.all([now, guide]);
+    await page.waitForTimeout(50);
+  }
+  try {
+    await page.clock.install();
+    await page.goto(base + '/assets/home.html');
+    await page.waitForSelector('.tile.focus');
+    await page.waitForSelector('.ch .prog');
+    await page.waitForFunction(() => document.getElementById('srcTitle').textContent === 'HDMI 1');
+    // A catalogue refresh and the minute timer ask for the same source and guide.
+    hold.now = hold.guide = true;
+    const before = Object.assign({}, reads);
+    const catalogue = page.waitForResponse(r => new URL(r.url()).pathname === '/api/home/catalogue');
+    await page.clock.fastForward(300000);
+    await catalogue;
+    await page.waitForTimeout(100);
+    check(reads.now === before.now + 1 && reads.guide === before.guide + 1,
+      'overlapping catalogue and minute refreshes duplicated source or guide reads');
+    await Promise.all([releases.now(), releases.guide()]);
+    await page.waitForTimeout(50);
+
+    // Heartbeats can notice the same new version before its catalogue arrives.
+    version = 'two';
+    hold.catalogue = true;
+    const catalogueBefore = reads.catalogue;
+    await page.clock.fastForward(5000);
+    await page.waitForTimeout(50);
+    await page.clock.fastForward(5000);
+    await page.waitForTimeout(50);
+    check(reads.catalogue === catalogueBefore + 1, 'heartbeats duplicated a pending catalogue read');
+    await releases.catalogue({ status: 503, contentType: 'application/json', body: '{}' });
+    await page.waitForTimeout(50);
+    await page.clock.fastForward(5000);
+    await page.waitForTimeout(100);
+    check(reads.catalogue === catalogueBefore + 2, 'a failed shared catalogue read blocked the retry');
+
+    version = 'three';
+    hold.catalogue = true;
+    await page.clock.fastForward(5000);
+    await page.waitForTimeout(50);
+    const olderCatalogue = releases.catalogue;
+    version = 'four';
+    layout.showAppCount = false;
+    await page.clock.fastForward(5000);
+    await olderCatalogue();
+    await page.waitForFunction(() => document.querySelectorAll('#rows [data-key="app"] h2 span').length === 0);
+    await page.waitForTimeout(50);
+    check(await page.locator('#rows [data-key="app"] h2 span').count() === 0, 'an older pending catalogue undid a newer dashboard change');
+
+    // A relaunch needs a fresh source; an older pending reply must not undo it.
+    source = { kind: 'input', port: 1, title: 'Old source' };
+    hold.now = true;
+    await page.clock.fastForward(60000);
+    await page.waitForTimeout(50);
+    source = { kind: 'input', port: 2, title: 'New source' };
+    await page.evaluate(() => document.dispatchEvent(new Event('webOSRelaunch')));
+    await page.waitForFunction(() => document.getElementById('srcTitle').textContent === 'New source');
+    await releases.now();
+    await page.waitForTimeout(50);
+    check(await page.locator('#srcTitle').textContent() === 'New source', 'a pre-relaunch reply restored the old source');
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const hiddenReads = Object.assign({}, reads);
+    await page.clock.fastForward(300000);
+    await page.waitForTimeout(100);
+    check(['catalogue', 'now', 'guide'].every(key => reads[key] === hiddenReads[key]),
+      'optional refreshes continued while Home was hidden');
+    check(reads.beat > hiddenReads.beat, 'hiding Home stopped its health heartbeat');
+    const shownCatalogue = page.waitForResponse(r => new URL(r.url()).pathname === '/api/home/catalogue');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await shownCatalogue;
+
+  } finally { await page.close(); }
+}
+
+async function visitHomeLayouts(browser, base, problems) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const check = (ok, detail) => { if (!ok) problems.push('Home layouts: ' + detail); };
+  page.on('pageerror', e => check(false, e.message));
+  const apps = Array.from({ length: 4 }, (_, i) => ({ id: 'app' + i, title: 'App ' + i }));
+  const devices = [1, 2].map(port => ({ id: 'hdmi' + port, port, name: 'HDMI ' + port }));
+  let channels = Array.from({ length: 3 }, (_, i) => ({ id: 'ch' + i, number: String(i + 1), name: 'Channel ' + i }));
+  const layout = { rows: ['app', 'ch', 'dev'], hidden: { app: [], ch: [], dev: [] }, channels: channels.map(c => c.id),
+    centerRows: true, view: 'standard', clockPosition: 'center', iconShape: 'auto', hintSeen: true, searchHintSeen: true };
+  let version = 1;
+  await page.route('**/api/home/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/catalogue')
+      ? { ok: true, layout, layoutVersion: String(version), rev: String(version), apps, devices, channels,
+          sources: { channels: channels.length }, order: { app: apps.map(a => a.id), dev: devices.map(d => d.id), ch: channels.map(c => c.id) } }
+      : path.endsWith('/now') ? { kind: null } : path.endsWith('/guide') ? { ok: true, guide: {} }
+      : { ok: true, build: 'layouts', layoutVersion: String(version) } });
+  });
+  async function reload(patch) {
+    Object.assign(layout, patch);
+    version++;
+    const reply = page.waitForResponse(r => new URL(r.url()).pathname === '/api/home/catalogue');
+    await page.evaluate(() => document.dispatchEvent(new Event('webOSRelaunch')));
+    await reply;
+    await page.waitForFunction(patch => {
+      const stage = document.getElementById('stage');
+      return (!patch.view || stage.classList.contains('alternative') === (patch.view === 'alternative')) &&
+        (!patch.clockPosition || stage.classList.contains('clock-' + patch.clockPosition)) &&
+        (!patch.iconShape || stage.classList.contains('shape-' + patch.iconShape));
+    }, patch);
+    await page.clock.runFor(300);
+  }
+  async function centered(kind) {
+    return page.locator('.row[data-key="' + kind + '"]').evaluate(row => {
+      const wrap = row.querySelector('.wrap'), tiles = row.querySelectorAll('.tile');
+      const box = wrap.getBoundingClientRect(), style = getComputedStyle(wrap);
+      const middle = (box.left + parseFloat(style.paddingLeft) + box.right - parseFloat(style.paddingRight)) / 2;
+      return Math.abs((tiles[0].getBoundingClientRect().left + tiles[tiles.length - 1].getBoundingClientRect().right) / 2 - middle) <= 1;
+    });
+  }
+  try {
+    await page.clock.install();
+    await page.goto(base + '/assets/home.html');
+    await page.waitForSelector('.app.focus');
+    await page.clock.runFor(300);
+    check(await centered('app'), 'compact app icons were not centred');
+    for (const view of ['standard', 'alternative']) {
+      for (const position of ['left', 'center', 'right']) {
+        await reload({ view, clockPosition: position });
+        const clock = await page.locator('#when').evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return { align: getComputedStyle(el).textAlign, middle: (r.left + r.right) / 2 };
+        });
+        check(clock.align === position, view + ' clock ignored ' + position);
+        if (position === 'center') check(Math.abs(clock.middle - 960) <= 1, view + ' clock was off centre');
+      }
+    }
+    await reload({ view: 'standard', showAppLabels: false });
+    for (const shape of ['square', 'squircle', 'circle', 'leaf', 'arch', 'drop']) {
+      await reload({ iconShape: shape });
+      check(await page.locator('.app.focus').evaluate(el => getComputedStyle(el).borderTopLeftRadius ===
+        getComputedStyle(el.querySelector('.mono')).borderTopLeftRadius), shape + ' focus frame did not follow the icon');
+    }
+    await page.keyboard.press('ArrowDown');
+    await page.waitForSelector('.ch.focus');
+    await page.waitForFunction(() => Math.round(document.querySelector('.ch.focus').getBoundingClientRect().width) === 340);
+    check(await centered('ch'), 'expanding a channel moved the row off centre');
+    check(await page.locator('.ch.focus').evaluate(el => Math.round(el.getBoundingClientRect().width) === 340), 'focused channel did not widen');
+    channels = Array.from({ length: 12 }, (_, i) => ({ id: 'ch' + i, number: String(i + 1), name: 'Channel ' + i }));
+    await reload({ channels: channels.map(c => c.id) });
+    for (let i = 0; i < channels.length; i++) await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(700);
+    check(await waitUntil(page, () => page.locator('.ch.focus').evaluate(el => {
+      const r = el.getBoundingClientRect(), wrap = el.closest('.wrap'), box = wrap.getBoundingClientRect();
+      const style = getComputedStyle(wrap);
+      return Math.round(r.width) === 340 && r.left >= box.left + parseFloat(style.paddingLeft) - 1 && r.right <= box.right - parseFloat(style.paddingRight) + 1;
+    })), 'a centred overflowing row clipped its expanded last channel');
+  } finally { await page.close(); }
+}
+
+async function visitHomeSportAndTitles(browser, base, problems) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const fail = detail => problems.push('Home sport and titles: ' + detail);
+  page.on('pageerror', e => fail(e.message));
+  const channel = { id: 'p1:news', pl: 'p1', key: 'news', name: 'A channel with a long title and no logo that must scroll completely', group: 'News' };
+  const now = Date.now();
+  let version = 1;
+  const layout = { rows: ['app', 'sport', 'iptv'], hidden: { app: [], sport: [], iptv: [] }, channels: [],
+    hintSeen: true, searchHintSeen: true, livePreview: false };
+  await page.route('**/api/home/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/catalogue')
+      ? { ok: true, layout, layoutVersion: String(version), rev: String(version), apps: [{ id: 'app', title: 'App' }], devices: [], channels: [],
+          iptv: [channel], iptvStatus: { count: 1, lineup: 1, lineupRevision: 1 }, sources: { channels: 0, iptv: true },
+          order: { app: ['app'], sport: [], iptv: [channel.id] } }
+      : path.endsWith('/now') ? { kind: null } : { ok: true, build: 'sport', layoutVersion: String(version) } });
+  });
+  await page.route('**/api/iptv/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/lineup')
+      ? { ok: true, revision: 1, channels: [channel], sections: [], favourites: [channel.id] }
+      : path.endsWith('/events') ? { ok: true, events: [{ id: channel.id, start: now - 60000, end: now + 3600000,
+          title: 'A long sporting event title that keeps the native two-line presentation' }] }
+      : { ok: true, guide: {}, reminders: [] } });
+  });
+  await page.route('**/compat-broken-logo.png', route => route.fulfill({ status: 404, body: '' }));
+  try {
+    await page.goto(base + '/assets/home.html');
+    await page.waitForSelector('.sp');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForSelector('.sp.focus');
+    if (!await page.locator('.sp.focus').evaluate(el => Math.round(el.getBoundingClientRect().width) === 400 &&
+      getComputedStyle(el.querySelector('.ev')).webkitLineClamp === '2')) fail('Sport now lost its wider, two-line cards');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForSelector('.tv.focus .gname.scrolling .scroll-copy');
+    if (await page.locator('.tv.focus .gname .scroll-copy').textContent() !== channel.name) fail('logo-free title did not loop in full');
+    channel.logo = '/compat-broken-logo.png';
+    version++;
+    await page.evaluate(() => document.dispatchEvent(new Event('webOSRelaunch')));
+    await page.waitForSelector('.tv.focus.nologo .gname.scrolling .scroll-copy');
+    if (await page.locator('.tv.focus .gname .scroll-copy').textContent() !== channel.name) fail('broken logo did not restore the scrolling title');
+  } finally { await page.close(); }
+}
+
 function groups(web, tv) {
   return [
     { job: 'tabs', tabs: web.map(t => ({ path: '/?tab=' + t, label: 'web ' + t })), visits: [visitHomeAnimations, visitHuesyncSettings, visitHaUseSwitch, visitInputsAndRemote, visitKeyboardKeys, visitBrightnessKeySettings, visitRemoteFolding, visitAdblockCards, visitSaverEntitySlots, visitRemoteView, visitRemoteMotion, visitRemoteThenMenu] },
@@ -6188,7 +6507,7 @@ function groups(web, tv) {
      * failed on them after the groups went side by side (#1126). On CI they
      * have a machine to themselves; run with the rest, they wait for them.
      */
-    { job: 'home', tabs: [], visits: [visitHomeFolder, visitHomeToggles] },
+    { job: 'home', tabs: [], visits: [visitHomeFolder, visitHomeToggles, visitHomeCursor, visitHomeRefresh, visitHomeLayouts, visitHomeSportAndTitles] },
     { job: 'motion', tabs: [], visits: [visitHomeScrolling, visitHomeMotion, visitHomeChannelBounds, visitHomeRowVisibility], alone: true }
   ].filter(g => !process.env.CHECK_JOB || g.job === process.env.CHECK_JOB);
 }
